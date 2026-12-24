@@ -4,7 +4,7 @@
 
 ## 代码来源
 
-本仓库的[首次提交](https://github.com/bushiZe-ovo/Luojia_Team/commit/f814299d6728bef4437f525ab0aaa00353bd860f)集中导入了小组项目。程序实现和调试、测试、模拟数据整理、图形界面及文档均使用了 AI。三人的分工见[模块表](TEAM.md)，各自独立编写的函数、行数和复测记录目前尚未登记。
+本仓库的[首次提交](https://github.com/bushiZe-ovo/Luojia_Team/commit/f814299d6728bef4437f525ab0aaa00353bd860f)集中导入了小组项目。程序实现和调试、测试、模拟数据整理、图形界面及文档均使用了 AI。三人的分工见[模块表](TEAM.md)，各自独立编写的函数、行数和复测记录目前尚未登记（徐维鑫负责的 C1–C3 已按本人说明登记，待复核）。
 
 ## 1. 汇总
 
@@ -14,7 +14,7 @@
 |---|---|---:|---:|---:|---:|---|
 | 戴孟哲 | 熊瑾圣 | — | — | — | — | 待登记 |
 | 熊瑾圣 | 徐维鑫 | — | — | — | — | 待登记 |
-| 徐维鑫 | 戴孟哲 | — | — | — | — | 待登记 |
+| 徐维鑫 | 戴孟哲 | 691 | 148 | 0 | 809 | 待复核 |
 
 ## 2. 函数与提交明细
 
@@ -28,9 +28,9 @@
 | 熊瑾圣 B1 车辆 | 待填 | — | — | — | — | — |
 | 熊瑾圣 B2 派单 | 待填 | — | — | — | — | — |
 | 熊瑾圣 B3 避让与续跑 | 待填 | — | — | — | — | — |
-| 徐维鑫 C1 任务簿 | 待填 | — | — | — | — | — |
-| 徐维鑫 C2 多站路线 | 待填 | — | — | — | — | — |
-| 徐维鑫 C3 统计实验 | 待填 | — | — | — | — | — |
+| 徐维鑫 C1 任务簿 | `src/tasks.cpp:14-306`：`taskIndex`、`taskError`、`readTasks`、`writeTasks`、`loadBook`、`saveTasks`、`useTask`、`batchPlan`、`compareRoads`、`taskMenu` | f814299 | 279 | — | — | 本人独立设计编写 |
+| 徐维鑫 C2 多站路线 | `src/delivery.cpp:11-174`：`pathBetween`、`distanceTable`、`makeTour`、`nearestOrder`、`planTour`、`deliveryMenu`；`tests/test_delivery.cpp:10-138` 测试 | f814299 | 163 | 148 | — | 本人独立设计编写；测试文件覆盖 C2 与 C3 |
+| 徐维鑫 C3 统计实验 | `src/statistics.cpp:8-70`：`summarize`、`Fleet::print`；`src/experiment.cpp:11-193`：`experimentTasks`、`mean`、`benchmark`、`experimentRow`、`orderComparison`、`experiments`、`experimentMenu` | f814299 | 249 | —（含于 C2 行 148 行测试） | — | 本人独立设计编写 |
 
 **怎样判断来源**
 
@@ -46,7 +46,9 @@
 |---|---|---|---|---|
 | A 组待填 | — | — | — | — |
 | B 组待填 | — | — | — | — |
-| C 组待填 | — | — | — | — |
+| C1 f814299 | 菜单 13 新增/修改，`--test` 的 `checkTaskFiles`、`checkTaskEdit`、`checkBatch` | 输入已存在的编号 101 → 应提示“编号已占用”；截断或跨学部的任务文件 → 应拒绝且原任务簿不变 | 提示编号占用，原任务簿未变；`--test` 相关项通过 | 戴孟哲，2026-12-24，待复核 |
+| C2 f814299 | 菜单 17 → 1 示例路线；`--test` 的 `knownRoute`、`invalidRoute`、`checkTimed` | 信息学部示例 → 最近邻 116 步，24 种排列最短 86 步；限时三站 → 顺序 1→3→4→2 共 19 步 | 实际输出 116 / 86；限时 19 步；`--test` 通过 | 戴孟哲，2026-12-24，待复核 |
+| C3 f814299 | 菜单 18 / `--experiment`；`--test` 的 `checkSummary`、`checkReport`、`checkWaitDistribution`、`checkAllCanceled` | 3 种策略 × 5 种车数 → 15 组无重复；等待 0、2、4、10 → 中位数 2、P90 10；全部取消 → 平均等待显示 `--` | 实际与预期一致，`--test` 全部通过 | 戴孟哲，2026-12-24，待复核 |
 
 ## 4. 核对一次提交
 
