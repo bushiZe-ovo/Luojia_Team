@@ -101,6 +101,7 @@ static bool checkReport() {
     if (report.str().find("三车逐单核对")==string::npos) return false;
     if (report.str().find("分优先级等待")==string::npos) return false;
     if (report.str().find("720 种排列")==string::npos) return false;
+    if (report.str().find("等待分布对照")==string::npos) return false;
     bool found[3][6]={};
     for (const Trial& row : rows) {
         if (row.count<1 || row.count>5 || found[row.policy][row.count]) return false;
@@ -136,8 +137,81 @@ static bool checkTourSnapshot() {
            restored.jobs[0].next==4;
 }
 
+static Map timedLine() {
+    // 与 knownRoute 相同的直线示意图：四个地点坐标依次为 5、0、7、12。
+    Map m(13,1);
+    m.campus=1;
+    for (int x : {5,0,7,12})
+        m.places.push_back({to_string(x),{x,0},{x,0}});
+    return m;
+}
+
+static bool checkTimed() {
+    Map m=timedLine();
+    // 无时间窗时最短顺序 1→2→3→4 会迟到；可行方案是更长的 1→3→4→2。
+    vector<StopWindow> windows={{2,0,20},{3,0,8},{4,0,15}};
+    TimedTour first=chooseTimedTour(m,1,windows,ASTAR);
+    if (!first.error.empty() || first.tour.order!=vector<int>{1,3,4,2})
+        return false;
+    if (first.arrivals!=vector<int>{0,2,7,19} || first.finish!=19 ||
+        first.tour.distance!=19)
+        return false;
+    Comparison untimed=planTour(m,1,{2,3,4},ASTAR);
+    if (untimed.exact.distance!=17) return false;
+
+    // 早到需要等到开放轮次再服务。
+    TimedTour wait=chooseTimedTour(m,1,{{3,5,10},{2,0,20}},BFS);
+    if (!wait.error.empty() || wait.tour.order!=vector<int>{1,3,2} ||
+        wait.arrivals!=vector<int>{0,5,12} || wait.finish!=12)
+        return false;
+
+    // 时间窗参数校验：非法输入必须返回非空错误信息。
+    if (validateWindows({},1).empty()) return false;
+    if (validateWindows({{2,0,5}},1).empty()) return false;
+    if (validateWindows({{2,0,5},{2,0,5}},1).empty()) return false;
+    if (validateWindows({{2,5,4},{3,0,5}},1).empty()) return false;
+    if (validateWindows({{1,0,5},{3,0,5}},1).empty()) return false;
+    if (validateWindows({{2,-1,5},{3,0,5}},1).empty()) return false;
+    if (chooseTimedTour(m,1,{{17,0,99},{2,0,99}},ASTAR).error.empty())
+        return false;
+
+    // 入口封闭、道路不通都要给出明确原因。
+    Map closed=m;
+    if (!closed.change(closed.places[2].gate,true)) return false;
+    if (chooseTimedTour(closed,1,{{2,0,99},{3,0,99}},ASTAR).error.find("入口封闭")==string::npos)
+        return false;
+    Map broken(8,1);
+    broken.campus=1;
+    for (int x : {0,1,7})
+        broken.places.push_back({to_string(x),{x,0},{x,0}});
+    if (!broken.change({4,0},true)) return false;
+    if (chooseTimedTour(broken,1,{{2,0,99},{3,0,99}},BFS).error.find("无法抵达")==string::npos)
+        return false;
+
+    // 全部顺序都不可行时报告首个冲突站点及其到达、关闭轮次。
+    TimedTour none=chooseTimedTour(m,1,{{2,0,0},{3,0,0},{4,0,0}},ASTAR);
+    if (none.error.find("不可行")==string::npos || none.conflictPlace<1)
+        return false;
+    if (none.conflictArrival<=none.conflictClose) return false;
+    if (none.finish!=-1) return false;
+
+    // 时间窗足够宽松时，最优完成轮次应与无时间窗的最短步数一致。
+    Map campus=campusMap();
+    vector<int> all={2,7,12,14,8,3};
+    for (int n=2;n<=6;++n) {
+        vector<int> ids(all.begin(),all.begin()+n);
+        vector<StopWindow> wide;
+        for (int id : ids) wide.push_back({id,0,9999});
+        TimedTour result=chooseTimedTour(campus,1,wide,ASTAR);
+        Comparison plain=planTour(campus,1,ids,ASTAR);
+        if (!result.error.empty() || result.finish!=plain.exact.distance)
+            return false;
+    }
+    return true;
+}
+
 bool testDelivery() {
-    if (!checkReport() || !checkTourSnapshot()) return false;
+    if (!checkReport() || !checkTourSnapshot() || !checkTimed()) return false;
     if (!knownRoute() || !invalidRoute() || !checkSummary()) return false;
     for (int id=1;id<=3;++id) {
         Map m(1,1);

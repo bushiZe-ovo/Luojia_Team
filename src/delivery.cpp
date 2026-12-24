@@ -119,12 +119,130 @@ static void printTour(ostream& out,const Map& m,const Tour& tour) {
     out << "\n共 " << tour.distance << " 步\n";
 }
 
+static const StopWindow* findWindow(const vector<StopWindow>& windows,int place) {
+    for (const StopWindow& w : windows)
+        if (w.place==place) return &w;
+    return nullptr;
+}
+
+string validateWindows(const vector<StopWindow>& windows,int from) {
+    if (from<1) return "取件地点编号不存在";
+    if (windows.size()<2 || windows.size()>6)
+        return "限时配送需要 2 到 6 个送达点";
+    vector<int> used;
+    for (const StopWindow& w : windows) {
+        if (w.place<1) return "送达地点编号不存在";
+        if (w.place==from) return "送达点不能与取件点相同";
+        if (find(used.begin(),used.end(),w.place)!=used.end())
+            return "地点编号错误或重复";
+        if (w.open<0 || w.close<w.open)
+            return "时间窗不合法：关闭轮次不能早于开放轮次";
+        used.push_back(w.place);
+    }
+    return "";
+}
+
+bool scheduleStops(const Tour& tour,const vector<StopWindow>& windows,
+                   vector<int>& arrivals,int& finish,int& badPlace,
+                   int& badArrival,int& badClose) {
+    arrivals.clear();
+    finish=-1;
+    badPlace=badArrival=badClose=-1;
+    if (tour.order.empty() || tour.legs.size()+1!=tour.order.size())
+        return false;
+    arrivals.push_back(0);
+    int time=0;
+    for (int i=0;i<int(tour.legs.size());++i) {
+        const StopWindow* w=findWindow(windows,tour.order[i+1]);
+        if (!w || tour.legs[i]<0) {
+            badPlace=tour.order[i+1];
+            return false;
+        }
+        time+=tour.legs[i];
+        if (time<w->open) time=w->open;   // 早到等待到开放轮次再服务
+        arrivals.push_back(time);
+        if (time>w->close) {
+            badPlace=w->place;
+            badArrival=time;
+            badClose=w->close;
+            return false;
+        }
+    }
+    finish=time;
+    return true;
+}
+
+TimedTour chooseTimedTour(const Map& m,int from,const vector<StopWindow>& windows,
+                          Method method) {
+    TimedTour result;
+    result.error=validateWindows(windows,from);
+    if (!result.error.empty()) return result;
+    int n=int(windows.size());
+    vector<int> ids={from};
+    for (const StopWindow& w : windows) ids.push_back(w.place);
+    for (int id : ids) {
+        if (id<1 || id>int(m.places.size())) {
+            result.error="地点编号不存在";
+            return result;
+        }
+        if (!m.open(m.places[id-1].gate)) {
+            result.error=m.places[id-1].name+"入口封闭";
+            return result;
+        }
+    }
+    Matrix d=distanceTable(m,ids,method);
+    for (int j=1;j<=n;++j) {
+        if (d[0][j]<0) {
+            result.error="无法抵达"+m.places[ids[j]-1].name;
+            return result;
+        }
+    }
+    vector<int> order(n);
+    iota(order.begin(),order.end(),1);
+    Tour bestByDistance;
+    do {
+        Tour t=makeTour(ids,d,order);
+        if (t.distance<0) continue;
+        if (bestByDistance.distance<0 || t.distance<bestByDistance.distance)
+            bestByDistance=t;
+        vector<int> arrivals;
+        int finish=-1,badPlace=-1,badArrival=-1,badClose=-1;
+        if (!scheduleStops(t,windows,arrivals,finish,badPlace,badArrival,badClose))
+            continue;
+        // 可行顺序中先比完成轮次，再比总步数，保证结果确定。
+        if (result.finish<0 || finish<result.finish ||
+            (finish==result.finish && t.distance<result.tour.distance)) {
+            result.tour=t;
+            result.arrivals=arrivals;
+            result.finish=finish;
+        }
+    } while (next_permutation(order.begin(),order.end()));
+    if (result.finish>=0)
+        return result;
+    // 全部顺序均不可行时，用无时间窗的最短顺序定位首个冲突站点。
+    result.tour=bestByDistance;
+    vector<int> arrivals;
+    int finish=-1,badPlace=-1,badArrival=-1,badClose=-1;
+    scheduleStops(bestByDistance,windows,arrivals,finish,badPlace,badArrival,badClose);
+    result.arrivals=arrivals;
+    result.conflictPlace=badPlace;
+    result.conflictArrival=badArrival;
+    result.conflictClose=badClose;
+    if (badPlace>=1) {
+        result.error="全部顺序均不可行：最短顺序中站点 "+m.places[badPlace-1].name
+            +" 最早到达 "+to_string(badArrival)+" 轮，超过关闭轮次 "+to_string(badClose);
+    } else {
+        result.error="全部顺序均不可行";
+    }
+    return result;
+}
+
 void deliveryMenu(const Map& m,Method method) {
     if (!m.campus) {
         cout << "请在菜单 15 选择学部。\n";
         return;
     }
-    int mode=number("1 示例路线  2 自选取送地点  0 返回：",0,2);
+    int mode=number("1 示例路线  2 自选取送地点  3 限时配送（时间窗）  0 返回：",0,3);
     if (!mode) return;
     int start=1;
     vector<int> to={2,7,12,14};
@@ -144,6 +262,41 @@ void deliveryMenu(const Map& m,Method method) {
             }
             to.push_back(id);
         }
+    }
+    if (mode==3) {
+        listPlaces(m);
+        start=number("取件地点编号：",1,placeCount);
+        int n=number("目的地数量（2~6）：",2,6);
+        vector<StopWindow> windows;
+        while (int(windows.size())<n) {
+            int id=number("送达地点编号（0 取消）：",0,placeCount);
+            if (!id) return;
+            bool repeated=id==start;
+            for (const StopWindow& w : windows)
+                if (w.place==id) repeated=true;
+            if (repeated) {
+                cout << "该地点已经选过。\n";
+                continue;
+            }
+            int open=number("开放轮次（0~9999）：",0,9999);
+            int close=number("关闭轮次（不早于开放轮次）：",open,9999);
+            windows.push_back({id,open,close});
+        }
+        TimedTour timed=chooseTimedTour(m,start,windows,method);
+        if (!timed.error.empty()) {
+            cout << timed.error << '\n';
+            return;
+        }
+        cout << "限时配送顺序（" << names[method] << "，早到等待，末站结束）\n"
+             << m.places[timed.tour.order[0]-1].name << "  第 0 轮出发\n";
+        for (int i=0;i<int(timed.tour.legs.size());++i) {
+            cout << "第 " << i+1 << " 站  "
+                 << m.places[timed.tour.order[i+1]-1].name
+                 << "  行走 " << timed.tour.legs[i] << " 步，第 "
+                 << timed.arrivals[i+1] << " 轮到达\n";
+        }
+        cout << "共 " << timed.tour.distance << " 步，第 " << timed.finish << " 轮完成。\n";
+        return;
     }
     Comparison plan=planTour(m,start,to,method);
     if (!plan.error.empty()) {

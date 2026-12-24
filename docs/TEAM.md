@@ -41,8 +41,11 @@
 | C1 任务簿 279 行 · [tasks.cpp](../src/tasks.cpp) | `taskIndex`、`taskError`、`readTasks`、`writeTasks`、`loadBook`、`saveTasks`、`useTask`、`batchPlan`、`compareRoads`、`taskMenu` | 菜单 13 拒绝重复编号，编辑原单时不误判自身。兼容旧格式，跨学部或截断文件不覆盖已有任务。 |
 | C2 多站路线 163 行 · [delivery.cpp](../src/delivery.cpp) | `pathBetween`、`distanceTable`、`makeTour`、`nearestOrder`、`planTour`、`deliveryMenu` | 在信息学部选 17 → 1，最近邻 116 步，24 种顺序中最短 86 步。重复目的地、不可达目的地应被拒绝。 |
 | C3 统计实验 249 行 · [statistics.cpp](../src/statistics.cpp) 和 [experiment.cpp](../src/experiment.cpp) | `summarize`、`Fleet::print`、`experimentTasks`、`benchmark`、`experimentRow`、`orderComparison`、`experiments`、`experimentMenu` | 菜单 18 对同一批 20 单运行 3 种策略 × 5 种车数。核对 15 组无重复，取消和失败的订单不计入平均等待。 |
+| C4 批量导入与合并 · [tasks.cpp](../src/tasks.cpp) | `parseOrderRows`、`previewMerge`、`commitMerge`、`printMergePreview` | 菜单 13 → 9 读入每行 6 个整数的文本：预览逐行标出新增、更新、错误及源文件行号；有错误行时拒绝合并，取消合并后原任务簿不变。 |
+| C5 限时多站配送 · [delivery.cpp](../src/delivery.cpp) | `validateWindows`、`scheduleStops`、`chooseTimedTour` | 菜单 17 → 3 输入每个送达点的开放 / 关闭轮次：早到等待、迟到不可行；全排列中选完成轮次最早的顺序，全部不可行时报告最短顺序中首个冲突站点。 |
+| C6 等待分布与延迟分析 · [experiment.cpp](../src/experiment.cpp) | `groupWaits`、`waitPercentile`、`compareDelays`、`printDelays` | 菜单 18 与 `--experiment` 的「等待分布对照」：等待 0、2、4、10 轮时中位数 2、P90 10；空组显示 `--`，取消和失败订单不参与。 |
 
-**可补充的边界测试**　参照[测试文件](../tests/test_delivery.cpp) 的 `knownRoute`、`invalidRoute`、`checkSummary` 和 `checkReport`，另写“所有订单取消”的测试，确认送达数为 0，平均等待显示为 `--`。
+**可补充的边界测试**　参照[测试文件](../tests/test_delivery.cpp) 的 `knownRoute`、`invalidRoute`、`checkSummary` 和 `checkReport`，另写“所有订单取消”的测试，确认送达数为 0，平均等待显示为 `--`。C4–C6 的测试在 [test_tasks.cpp](../tests/test_tasks.cpp) 与 [test_delivery.cpp](../tests/test_delivery.cpp) 的 `checkTimed` 中，均由 `--test` 统一执行。
 
 **接口**　任务由编号、取送地点、物品、优先级和创建轮组成。`planTour` 返回两种访问顺序、分段步数和合计。`summarize` 只用已送达订单计算平均等待，取消和失败单独列出。
 

@@ -5,6 +5,7 @@
 #include <fstream>
 #include <iomanip>
 #include <iostream>
+#include <map>
 #include <sstream>
 using namespace std;
 
@@ -198,6 +199,146 @@ Impact compareRoads(const Map& before, const Map& after, const vector<Task>& tas
     return stats;
 }
 
+bool parseOrderRows(istream& in, vector<ImportRow>& rows) {
+    rows.clear();
+    map<int,int> seen;
+    string text;
+    int line = 0;
+    while (getline(in,text)) {
+        ++line;
+        if (!text.empty() && text.back()=='\r')
+            text.pop_back();
+        size_t first = text.find_first_not_of(" \t");
+        if (first==string::npos || text[first]=='#')
+            continue;
+        ImportRow row;
+        row.line = line;
+        istringstream fields(text);
+        vector<long long> values;
+        bool numeric = true;
+        string token;
+        while (fields >> token) {
+            istringstream one(token);
+            long long value = 0;
+            char extra = 0;
+            if (!(one >> value) || (one >> extra))
+                numeric = false;
+            else
+                values.push_back(value);
+        }
+        if (!numeric || values.size()!=6) {
+            row.action = "错误";
+            row.message = !numeric ? "字段不是整数" : "应包含 6 个整数（编号 取件 送达 物品 优先级 创建轮）";
+            rows.push_back(row);
+            continue;
+        }
+        long long id = values[0], from = values[1], to = values[2];
+        long long goodsType = values[3], priority = values[4], release = values[5];
+        if (id<1 || id>9999 || from<1 || from>placeCount || to<1 || to>placeCount ||
+            goodsType<1 || goodsType>int(goods.size()) ||
+            priority<1 || priority>3 || release<0 || release>999) {
+            row.action = "错误";
+            row.task = {int(id),int(from),int(to),int(goodsType),int(priority),int(release)};
+            row.message = taskError({},row.task);
+            rows.push_back(row);
+            continue;
+        }
+        row.task = {int(id),int(from),int(to),int(goodsType),int(priority),int(release)};
+        string error = taskError({},row.task);
+        if (error.empty() && seen.count(row.task.id))
+            error = "编号与第 " + to_string(seen[row.task.id]) + " 行重复";
+        if (!error.empty()) {
+            row.action = "错误";
+            row.message = error;
+            rows.push_back(row);
+            continue;
+        }
+        seen[row.task.id] = line;
+        rows.push_back(row);
+    }
+    return !rows.empty();
+}
+
+MergeStats previewMerge(const vector<Task>& tasks, istream& in, vector<ImportRow>& rows) {
+    MergeStats stats;
+    if (!parseOrderRows(in,rows))
+        return stats;
+    vector<int> imported;
+    for (const ImportRow& row : rows)
+        if (row.action!="错误")
+            imported.push_back(row.task.id);
+    // 被本次导入更新的旧任务先移除，再由新记录逐条加入，冲突按最终状态判断。
+    vector<Task> finalTasks;
+    for (Task t : tasks) {
+        bool replaced = false;
+        for (int id : imported)
+            if (id==t.id) replaced = true;
+        if (!replaced)
+            finalTasks.push_back(t);
+    }
+    for (ImportRow& row : rows) {
+        if (row.action=="错误") {
+            ++stats.errors;
+            continue;
+        }
+        bool exists = taskIndex(tasks,row.task.id)>=0;
+        string error;
+        for (const Task& t : finalTasks) {
+            if (t.id==row.task.id) {
+                error = "任务编号已存在";
+                break;
+            }
+            if (t.from==row.task.from && t.to==row.task.to && t.goods==row.task.goods) {
+                error = "与编号 " + to_string(t.id) + " 的任务起点、终点、物品相同";
+                break;
+            }
+        }
+        if (!error.empty()) {
+            row.action = "错误";
+            row.message = error;
+            ++stats.errors;
+            continue;
+        }
+        row.action = exists ? "更新" : "新增";
+        if (exists) ++stats.updated;
+        else ++stats.added;
+        finalTasks.push_back(row.task);
+    }
+    return stats;
+}
+
+bool commitMerge(vector<Task>& tasks, const vector<ImportRow>& rows) {
+    for (const ImportRow& row : rows)
+        if (row.action=="错误")
+            return false;
+    vector<Task> updated = tasks;
+    for (const ImportRow& row : rows) {
+        int index = taskIndex(updated,row.task.id);
+        if (index>=0)
+            updated[index] = row.task;
+        else
+            updated.push_back(row.task);
+    }
+    tasks = updated;
+    return true;
+}
+
+void printMergePreview(ostream& out, const vector<ImportRow>& rows, const MergeStats& stats) {
+    for (const ImportRow& row : rows) {
+        out << "第 " << row.line << " 行  " << row.action << "  ";
+        if (row.action=="错误") {
+            out << row.message << '\n';
+            continue;
+        }
+        const Task& t = row.task;
+        out << "编号 " << t.id << "  " << t.from << " → " << t.to
+            << "  物品 " << t.goods << "  优先级 " << t.priority
+            << "  创建轮 " << t.release << '\n';
+    }
+    out << "共 " << stats.total() << " 行：新增 " << stats.added
+        << "，更新 " << stats.updated << "，错误 " << stats.errors << "。\n";
+}
+
 static void listTasks(const Map& m, const vector<Task>& tasks, int place) {
     int hits = 0;
     for (Task t : tasks) {
@@ -234,8 +375,8 @@ void taskMenu(Map& m, Method method) {
     listTasks(m,tasks,0);
     while (true) {
         cout << "\n1 列出全部  2 按地点查询  3 新增  4 修改  5 删除\n"
-                "6 设为当前任务  7 批量规划  8 调整优先级与创建轮次  0 返回\n";
-        int op = number("任务操作：",0,8);
+                "6 设为当前任务  7 批量规划  8 调整优先级与创建轮次  9 批量导入合并  0 返回\n";
+        int op = number("任务操作：",0,9);
         if (op==0) return;
         if (op==1) {
             listTasks(m,tasks,0);
@@ -250,6 +391,51 @@ void taskMenu(Map& m, Method method) {
         if (op==7) {
             cout << names[method] << " 按当前校园路况独立规划各任务\n";
             batchPlan(m,tasks,method,cout);
+            continue;
+        }
+        if (op==9) {
+            cout << "每行 6 个整数：编号 取件 送达 物品 优先级 创建轮；空行和 # 开头为注释。\n";
+            cout << "导入文件名：";
+            string path;
+            if (!getline(cin,path)) {
+                cin.clear();
+                continue;
+            }
+            size_t begin = path.find_first_not_of(" \t\r");
+            if (begin==string::npos) continue;
+            size_t end = path.find_last_not_of(" \t\r");
+            path = path.substr(begin,end-begin+1);
+            ifstream file(path);
+            if (!file) {
+                cout << "无法打开 " << path << "。\n";
+                continue;
+            }
+            vector<ImportRow> rows;
+            MergeStats stats = previewMerge(tasks,file,rows);
+            if (rows.empty()) {
+                cout << "文件中没有可导入的任务行。\n";
+                continue;
+            }
+            printMergePreview(cout,rows,stats);
+            if (stats.errors) {
+                cout << "存在错误行，未合并，原任务簿未改变。\n";
+                continue;
+            }
+            if (!number("1 确认合并，0 取消：",0,1)) {
+                cout << "已取消合并，原任务簿未改变。\n";
+                continue;
+            }
+            vector<Task> updated = tasks;
+            if (!commitMerge(updated,rows)) {
+                cout << "合并失败，原任务簿未改变。\n";
+                continue;
+            }
+            if (saveTasks(updated,m.campus)) {
+                tasks = updated;
+                cout << "已合并 " << stats.added+stats.updated << " 条任务。\n";
+            } else {
+                cout << "写入失败，原任务簿未改变。\n";
+            }
             continue;
         }
 

@@ -1,7 +1,9 @@
 // AI 参考实现。固定订单和初始车位，复现实验时只改变车数或策略。
 #include "experiment.h"
 #include "delivery.h"
+#include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
@@ -39,6 +41,65 @@ static string mean(int total,int n) {
     ostringstream s;
     s << fixed << setprecision(1) << double(total)/n;
     return s.str();
+}
+
+vector<int> groupWaits(const Fleet& sim,int priority) {
+    vector<int> waits;
+    for (const Job& job : sim.jobs) {
+        if (job.state!=COMPLETE) continue;
+        if (priority>=1 && job.task.priority!=priority) continue;
+        waits.push_back(job.assigned-job.task.release);
+    }
+    sort(waits.begin(),waits.end());
+    return waits;
+}
+
+int waitPercentile(vector<int> waits,double p) {
+    if (waits.empty() || p<=0.0 || p>1.0) return -1;
+    sort(waits.begin(),waits.end());
+    int rank=int(ceil(p*double(waits.size())));
+    if (rank<1) rank=1;
+    if (rank>int(waits.size())) rank=int(waits.size());
+    return waits[rank-1];
+}
+
+static DelayRow makeDelayRow(const string& label,const vector<int>& waits) {
+    DelayRow row;
+    row.label=label;
+    row.count=int(waits.size());
+    if (waits.empty()) return row;
+    int total=0;
+    for (int wait : waits) total+=wait;
+    row.mean10=int(double(total)*10.0/waits.size()+0.5);
+    row.median=waitPercentile(waits,0.5);
+    row.p90=waitPercentile(waits,0.9);
+    row.longest=waits.back();
+    return row;
+}
+
+vector<DelayRow> compareDelays(const vector<Fleet>& runs) {
+    vector<DelayRow> rows;
+    for (const Fleet& sim : runs) {
+        string name=policies[sim.policy];
+        rows.push_back(makeDelayRow(name+" 全部",groupWaits(sim,0)));
+        for (int priority=1;priority<=3;++priority)
+            rows.push_back(makeDelayRow(name+" 优先级"+to_string(priority),groupWaits(sim,priority)));
+    }
+    return rows;
+}
+
+void printDelays(ostream& out,const vector<Fleet>& runs) {
+    out << "\n等待分布对照   只统计已送达订单；中位数与 P90 采用最近秩，空组显示 --\n";
+    for (const DelayRow& row : compareDelays(runs)) {
+        out << row.label << "  送达 " << row.count;
+        if (!row.count) {
+            out << "  平均 --  中位 --  P90 --  最长 --\n";
+            continue;
+        }
+        out << "  平均 " << fixed << setprecision(1) << row.mean10/10.0
+            << "  中位 " << row.median << "  P90 " << row.p90
+            << "  最长 " << row.longest << '\n';
+    }
 }
 
 static bool benchmark(const Map& m,const vector<Task>& tasks,ostream& out) {
@@ -141,6 +202,7 @@ bool experiments(const Map& m,ostream& out,vector<Trial>* rows) {
     out << "\n二、调度对照   车队统一使用 A*，移动含取件前行驶及让行\n"
         << "等待从创建到分配，只统计已送达订单。忙碌比例按占用机器人轮次计算。\n";
     vector<vector<Job>> threeCars;
+    vector<Fleet> threeFleets;
     for (Policy rule : {FIFO,NEAREST,SCORE}) {
         out << "\n" << policies[rule] << '\n'
             << " 车数   完成   失败     移动     轮数   末送达   平均等   高优等    忙碌%    遇阻    补电\n";
@@ -149,11 +211,15 @@ bool experiments(const Map& m,ostream& out,vector<Trial>* rows) {
             if (!f.setup(tasks,count,100)) return false;
             f.run();
             experimentRow(out,f);
-            if (count==3) threeCars.push_back(f.jobs);
+            if (count==3) {
+                threeCars.push_back(f.jobs);
+                threeFleets.push_back(f);
+            }
             if (rows) rows->push_back({rule,count,f.clock,f.conflicts,summarize(f)});
         }
     }
     orderComparison(out,threeCars);
+    printDelays(out,threeFleets);
     out << "\n三、同一取件点的送达顺序   全排列不返回取件点\n";
     for (int n=2;n<=6;++n) {
         vector<int> destinations={2,7,12,14,8,3};

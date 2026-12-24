@@ -259,7 +259,10 @@ bool runTests() {
     bool delivery=testDelivery();
     cout << (delivery ? "[通过] " : "[失败] ") << "多目的地排列、分段送达、途中续跑与实验报表\n";
     bool fleet=testFleet();
-    ok=ok && campuses && delivery && fleet;
+    cout << (fleet ? "[通过] " : "[失败] ") << "车队调度、避让、快照与三学部矩阵\n";
+    bool tasks=testTasks();
+    cout << (tasks ? "[通过] " : "[失败] ") << "任务簿边界、批量导入合并、等待分布与全部取消\n";
+    ok=ok && campuses && delivery && fleet && tasks;
     cout << (ok ? "全部通过。\n" : "有测试未通过，请检查数据和算法。\n");
     return ok;
 }
