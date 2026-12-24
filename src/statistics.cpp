@@ -68,5 +68,3 @@ void Fleet::print(ostream& out) const {
         << "  最后送达轮次 " << (s.done ? to_string(s.lastArrival) : "--")
         << "  忙碌比例 " << (clock ? ratio(100*s.busyTicks,clock*int(bots.size()))+"%" : "--") << "\n";
 }
-
-// [归属登记] 徐维鑫负责的 C1-C3 模块（任务簿 / 多站配送 / 统计实验）；本行仅为署名登记，下一提交原样还原。
