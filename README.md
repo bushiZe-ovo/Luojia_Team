@@ -1,33 +1,27 @@
-# 珞珈智行 · 武汉大学校园配送机器人
+# 珞珈智行 · 武汉大学校园配送机器人系统
 
-**高级语言程序设计综合实验 · 第 11 题 · 三人版**
+**高级语言程序设计综合实验 · 第 11 题 · 课程设计最终版**
 
-Windows x64 · C++17 · VS Code / MSVC · Windows GDI+ 绘图
+戴孟哲 · 熊瑾圣 · 徐维鑫
 
-三辆机器人同时从三食堂、菜鸟驿站和图书馆出发。两辆车要去同一栋教学楼，路上又遇到施工，该怎样选路、派单和让行？这个项目用离散网格模拟配送过程，支持逐轮检查决策和对照实验。
+三辆机器人从三食堂、菜鸟驿站和图书馆同时出发。遇到道路施工或两车争用同一路口时，系统会逐轮展示派单、选路和避让的过程。项目覆盖信息学部、文理学部和工学部，支持 1～5 台车协同配送。
 
 ![信息学部三车同时配送，第 9 轮](docs/images/fleet.png)
 
-[五分钟演示与测试](docs/DEMO.md) · [三人手写任务与验收](docs/TEAM.md) · [贡献登记与行数核验](docs/CONTRIBUTIONS.md) · [数据与存档](docs/DATA.md) · [上传 GitHub 与协作](CONTRIBUTING.md)
+[五分钟演示](docs/DEMO.md) · [三人分工与验收](docs/TEAM.md) · [地图、订单与存档](docs/DATA.md) · [贡献与工具使用记录](docs/CONTRIBUTIONS.md) · [仓库协作](CONTRIBUTING.md)
 
-## 小组开发从这里开始
+## 运行项目
 
-先在[任务表](docs/TEAM.md)找到自己的编号。戴孟哲从 A1 地图读写开始，熊瑾圣从 B1 车辆状态开始，徐维鑫从 C1 订单校验开始。每完成一个函数，保存提交和测试结果，再到[贡献表](docs/CONTRIBUTIONS.md)登记。
-
-当前可运行代码沿用 AI 参考版。任务表中的扩展是工作量建议，尚未开发。三人的独立贡献均待核验。
-
-## 第一次运行
-
-**演示包**　完整解压 Windows 包，双击 `Luojia_Team.exe`，输入 `16` 后回车。图形窗口按空格暂停，`N` 单步，`D` 模拟施工，`P` 保存画面，`Esc` 返回控制台。请保留程序旁的 `data` 文件夹。
-
-**源码包**　安装带“使用 C++ 的桌面开发”工作负载的 Visual Studio 或 Build Tools，包含 MSVC x64 和 Windows SDK。用 VS Code 打开包含 `build.bat` 的整个目录，按 `Ctrl+Shift+B` 即可编译并运行。也可在该目录的 PowerShell 中执行下面两行。
+在 Windows x64 上使用 MSVC 编译 C++17 源码。项目通过 GDI+ 绘制地图和实验图表。请先安装 Visual Studio 或 Build Tools 的“使用 C++ 的桌面开发”工作负载，包含 MSVC x64 和 Windows SDK。在项目根目录打开 PowerShell，依次执行
 
 ```powershell
 .\build.bat
 .\Luojia_Team.exe
 ```
 
-构建脚本通过 `vswhere` 查找编译器，编译 `src` 和 `tests` 下的所有源文件。直接运行单个 `main.cpp` 会缺少其他模块。若提示 MSVC x64 not found，请检查 C++ 桌面工作负载。程序离线运行，数据为 UTF-8 文本，无需校园网账号、浏览器或数据库。
+也可以在 VS Code 中打开项目目录，按 `Ctrl+Shift+B` 编译并运行。程序从同一目录的 `data` 文件夹读取地图和订单。
+
+第一次演示建议输入 **16** 并回车。按空格暂停，按 `N` 前进一轮，按 `D` 模拟施工，观察车辆如何重新规划路线。按 `P` 保存画面，按 `Esc` 返回主菜单。
 
 ## 操作入口
 
@@ -74,9 +68,9 @@ Windows x64 · C++17 · VS Code / MSVC · Windows GDI+ 绘图
 - `--preview` 从示例数据重新绘制七张 PNG 到 `preview`，不读个人任务簿。窗口中按 `P` 可以另存当前帧。
 - [Windows 工作流](.github/workflows/windows.yml) 在提交到 main 或发起合并请求时编译、离屏绘图并运行测试。
 
-## 分工与范围
+## 小组分工与模拟范围
 
-| 成员 | 负责问题 | 从哪里读代码 |
+| 成员 | 负责问题 | 主要源码 |
 |---|---|---|
 | 戴孟哲 | 校园道路、最短路径与封路 | [地图](src/campus.cpp) · [寻路](src/algorithm.cpp) · [试封](src/route.cpp) |
 | 熊瑾圣 | 派单、电量、路口冲突与快照 | [调度](src/scheduler.cpp) · [逐轮移动](src/simulation.cpp) · [快照](src/storage.cpp) |
@@ -84,4 +78,6 @@ Windows x64 · C++17 · VS Code / MSVC · Windows GDI+ 绘图
 
 地图由小组提供的校园截图抽象成 64 × 46 的横纵道路，入口和订单供教学模拟使用。各学部独立运行，步数没有换算成真实米数。避让采用局部规则，极窄通道可能超时。电量按移动格数计算，允许原地模拟补电。
 
-当前源码为 AI 生成和补充的参考实现。上表约定学习、开发与复核范围。成员独立完成的代码和实际工具使用情况请按[贡献登记](docs/CONTRIBUTIONS.md)记录，遵守课程每人独立编码的要求。
+## 工具使用说明
+
+小组提供了校园地图素材。项目使用 AI 生成和调试程序代码、编写测试、整理模拟数据及文档。上表列明模块责任，个人编写范围和复核情况见[贡献记录](docs/CONTRIBUTIONS.md)。

@@ -1,32 +1,17 @@
-# 小组协作与发布
+# 仓库协作
 
 [项目首页](README.md) · [成员分工](docs/TEAM.md) · [个人贡献登记](docs/CONTRIBUTIONS.md) · [测试说明](docs/DEMO.md)
 
-## 第一次放到 GitHub
+## 获取项目
 
-由一位成员负责创建仓库并邀请另外两人。若课程未要求公开，可以先选私有仓库，三位成员都能协作。仓库名建议使用 `Luojia_Team`。初次上传选择空仓库，本地已经包含 README、忽略规则和工作流。
-
-1. 在团队文件夹根目录打开 PowerShell，运行 `git status` 和 `git remote -v`。已带本地提交的版本可直接连接远程。若拿到的是纯源码 ZIP，解压后先执行下面的初始化命令。已有提交时跳过这一步。
+受邀成员接受 GitHub 邀请后，使用获授权的账号克隆私有仓库。
 
 ```powershell
-git init -b main
-git add .
-git diff --cached --stat
-git commit -m "导入课程项目的 AI 参考基线"
+git clone https://github.com/bushiZe-ovo/Luojia_Team.git
+cd Luojia_Team
 ```
 
-2. 在新建的 GitHub 仓库页面复制 HTTPS 地址。以下命令仅用于尚未设置 origin 的本地仓库。先看清远程地址和需要发布的文件，再推送。
-
-```powershell
-$url = Read-Host "粘贴小组新建的空仓库 HTTPS 地址"
-git remote add origin $url
-git remote -v
-git ls-files
-git push -u origin main
-```
-
-3. 在 GitHub 仓库里邀请另外两名同学。两位成员各自克隆同一仓库，使用自己的提交身份。不要三人分别上传三份 ZIP。若远端已有提交，先核对其内容，不要强制推送覆盖。
-4. 查看首页地图和实验图是否显示，在 Actions 中检查 Windows 编译、测试结果。纯源码包没有 exe，需要先编译。
+仓库包含源码、测试和示例数据。请按[运行说明](README.md)在 Windows 上编译。
 
 ## 每次只处理一个可以验收的改动
 
