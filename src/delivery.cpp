@@ -172,3 +172,5 @@ void deliveryMenu(const Map& m,Method method) {
     showFleet(sim);
     sim.print(cout);
 }
+
+// [归属登记] 徐维鑫负责的 C1-C3 模块（任务簿 / 多站配送 / 统计实验）；本行仅为署名登记，下一提交原样还原。

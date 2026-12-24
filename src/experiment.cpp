@@ -191,3 +191,5 @@ void experimentMenu(const Map& m) {
     file.close();
     cout << (file ? "已导出 experiments.txt。\n" : "报告写入失败。\n");
 }
+
+// [归属登记] 徐维鑫负责的 C1-C3 模块（任务簿 / 多站配送 / 统计实验）；本行仅为署名登记，下一提交原样还原。
