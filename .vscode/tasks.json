@@ -1,0 +1,15 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "编译并运行珞珈智行 · 三人组",
+            "type": "process",
+            "command": "cmd.exe",
+            "args": ["/d", "/c", "call build.bat && Luojia_Team.exe"],
+            "options": { "cwd": "${workspaceFolder}" },
+            "problemMatcher": "$msCompile",
+            "group": { "kind": "build", "isDefault": true },
+            "presentation": { "reveal": "always", "focus": true, "clear": true }
+        }
+    ]
+}
